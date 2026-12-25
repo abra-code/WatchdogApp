@@ -1,4 +1,4 @@
-"""Reveal the selected event's file in the Finder."""
+"""Reveal the selected event's file in the Finder, or the file manager on Linux."""
 
 import os
 import subprocess

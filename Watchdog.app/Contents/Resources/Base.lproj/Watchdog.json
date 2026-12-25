@@ -142,7 +142,9 @@
       "properties": {
         "columns": ["Time", "📁", "🚩", "Path"],
         "widths": [190, 24, 24, 520],
+        "widths:linux": [190, 40, 40, 520],
         "minWidths": [140, 22, 22, 120],
+        "minWidths:linux": [140, 40, 40, 120],
         "actionID": "watchdog.monitor.selection.change",
         "padding": { "leading": 20, "trailing": 20 },
         "frame": { "maxWidth": "infinity", "maxHeight": "infinity" }
@@ -163,6 +165,7 @@
             "imageScale": "large",
             "buttonStyle": "plain",
             "help": "Reveal in Finder",
+            "help:linux": "Show in file manager",
             "disabled": true,
             "actionID": "watchdog.reveal.in.finder"
           }
@@ -175,6 +178,7 @@
             "imageScale": "large",
             "buttonStyle": "plain",
             "help": "Preview selected file",
+            "help:linux": "Open selected file",
             "disabled": true,
             "actionID": "watchdog.quicklook"
           }

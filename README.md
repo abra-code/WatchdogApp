@@ -1,7 +1,7 @@
 # Watchdog.app
 ![Watchdog Icon](Icon/Watchdog-macOS-128x128@2x.png)
 
-Watchdog is an app for monitoring file changes in directories.<br>
+Watchdog is a macOS and Linux app for monitoring file changes in directories.<br>
 It is built with Command Workshop (formerly OMC):<br>
 https://github.com/abra-code/OMC/<br>
 
@@ -16,7 +16,7 @@ https://pypi.org/project/watchdog/<br>
 The window is an ActionUI JSON document, `Watchdog.app/Contents/Resources/Base.lproj/Watchdog.json`,
 and every command handler is a Python script under `Watchdog.app/Contents/Resources/Scripts/`.
 The commands themselves are declared in `Watchdog.app/Contents/Resources/Command.json`.
-Requires Command Workshop 6.0 or newer.
+Requires Command Workshop 6.0.1 or newer.
 
 `watch_folder.py` is the monitor: a process of its own, one for each window, that
 watches the folder with the `watchdog` module and adds a row to the window's table
@@ -35,6 +35,25 @@ window of this app rather than a `qlmanage` process. A chain request carries no
 payload, so the selected path travels from the event window to the preview
 window's init handler on a named pasteboard, keyed by the event window's uuid -
 which the engine hands the new window's subcommands as `$OMC_PARENT_DIALOG_GUID`.
+
+### Services
+
+The Services menu has "Monitor with Watchdog" for folders. On Linux it is in the file
+manager's context menu, when the Command Engine's package for that file manager is
+installed and Watchdog is on the desktop's app list.
+
+### Linux
+
+The same bundle source builds on Linux with AppletBuilder for Linux. An applet
+built on one system does not run on the other: copy the folder and build it there.
+The `watchdog` module copied from a Mac works on Linux as it is.
+
+What differs: the eye button opens the file in its default application, as there is
+no QuickLook, and folder watches count against the user's `inotify` limit
+(`/proc/sys/fs/inotify/max_user_watches`), one for each subfolder. When a folder has
+more subfolders than that, Watchdog says so and does not start.
+
+### Menu bar
 
 The applet ships no nib of its own. `Info.plist` names no `NSMainNibFile`, so the
 engine installs the standard macOS menu bar programmatically. There is no

@@ -61,7 +61,7 @@ view_env_value() { # <view-id>
 # --- Stand-ins for the binaries the harness cannot reach -----------------------
 #
 # omctest intercepts tools by rebuilding $OMC_OMC_SUPPORT_PATH. pkill, pgrep,
-# open, stat, pbcopy and the embedded Python are named by absolute path, so
+# stat and the embedded Python are named by absolute path, so
 # lib_watchdog.py names each through an environment variable and the
 # suite points that variable at a recorder. Without those seams these handlers
 # would simply be uncovered - and a real pkill under test would signal processes
@@ -119,20 +119,18 @@ install_fakes() {
     export WATCHDOG_TEST_RECORD_DIR
 
     local one_tool
-    for one_tool in pkill pgrep open stat pbcopy python; do
+    for one_tool in pkill pgrep stat python; do
         /bin/cp "$TEST_HELPERS/record.sh" "$(fakes_dir)/$one_tool.sh"
         /bin/chmod +x "$(fakes_dir)/$one_tool.sh"
     done
 
     WATCHDOG_PKILL_TOOL="$(fakes_dir)/pkill.sh"
     WATCHDOG_PGREP_TOOL="$(fakes_dir)/pgrep.sh"
-    WATCHDOG_OPEN_TOOL="$(fakes_dir)/open.sh"
     WATCHDOG_STAT_TOOL="$(fakes_dir)/stat.sh"
-    WATCHDOG_PBCOPY_TOOL="$(fakes_dir)/pbcopy.sh"
     WATCHDOG_PYTHON="$(fakes_dir)/python.sh"
 
-    export WATCHDOG_PKILL_TOOL WATCHDOG_PGREP_TOOL WATCHDOG_OPEN_TOOL
-    export WATCHDOG_STAT_TOOL WATCHDOG_PBCOPY_TOOL
+    export WATCHDOG_PKILL_TOOL WATCHDOG_PGREP_TOOL
+    export WATCHDOG_STAT_TOOL
     export WATCHDOG_PYTHON
 }
 
@@ -265,7 +263,7 @@ applet_nib_count() { # -> count of .nib bundles under the applet's Resources
 # NSMainNibFile is the switch the engine reads at launch: named, it takes the
 # legacy NSApplicationMain path and the programmatic menu bar is never installed.
 # NAMED, not merely present - OMCApplet/main.m branches on the value's length,
-# so a key with an empty string is nib-less to the engine. plutil is asked for
+# so a key with an empty string is nib-less to the engine. plister is asked for
 # the value rather than grep for the key, so the helper tests what the engine
 # tests. A missing key exits non-zero, which is the nib-less answer.
 # An unreadable Info.plist answers "yes", not "no": a check that passes because
@@ -273,10 +271,16 @@ applet_nib_count() { # -> count of .nib bundles under the applet's Resources
 info_plist_names_main_nib() { # -> yes|no
     [ -r "$OMCTEST_APP/Contents/Info.plist" ] || { printf 'yes'; return; }
     local _named
-    _named="$(/usr/bin/plutil -extract NSMainNibFile raw -o - \
-        "$OMCTEST_APP/Contents/Info.plist" 2>/dev/null)"
+    _named="$("$OMC_OMC_SUPPORT_PATH/plister" get value "$OMCTEST_APP/Contents/Info.plist" /NSMainNibFile 2>/dev/null)"
     [ -n "$_named" ] && printf 'yes' || printf 'no'
 }
+
+# The clipboard of the test run, through the same tool the handlers use.
+clipboard() { "$OMC_OMC_SUPPORT_PATH/pasteboard" general get; }
+clear_clipboard() { "$OMC_OMC_SUPPORT_PATH/pasteboard" general set ""; }
+
+# Where the applet behaves differently, the tests say which system they expect.
+on_linux() { [ "$(/usr/bin/uname -s)" = "Linux" ]; }
 
 # --- The watched directory -----------------------------------------------------
 #

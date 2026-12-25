@@ -20,46 +20,60 @@ printf 'a file that still exists\n' > "$existing_file"
 missing_file="$watch_dir/deleted.txt"
 
 section "copy puts the whole selected row on the clipboard"
-tools_reset
-stage_capture_stdin pbcopy
+clear_clipboard
 selected_row="$(event_row "$existing_file")"
 omc_table_cell "$ID_EVENT_TABLE" "$COLUMN_WHOLE_ROW" "$selected_row"
 omc_run watchdog.copy.event
 check_status "copy exits cleanly" 0
-check "pbcopy was run once" "1" "$(tool_calls pbcopy)"
-check "  onto the general pasteboard" "yes" "$(tool_got_arg pbcopy "general")"
-check "  with the selected row as its input" "$selected_row" "$(tool_stdin pbcopy)"
+check "the row is on the clipboard" "$selected_row" "$(clipboard)"
 
-section "copy with nothing selected copies nothing"
-tools_reset
+section "copy with nothing selected leaves the clipboard alone"
 omc_table_cell "$ID_EVENT_TABLE" "$COLUMN_WHOLE_ROW" ""
 omc_run watchdog.copy.event
 check_status "copy exits cleanly" 0
-check "pbcopy was not run" "0" "$(tool_calls pbcopy)"
+check "the clipboard is as it was" "$selected_row" "$(clipboard)"
 
-section "reveal opens the selected file in the Finder"
-tools_reset
+section "reveal shows the selected file in the file manager"
+opened_before="$(opened_count)"
 alerts_reset
 omc_table_cell "$ID_EVENT_TABLE" "$COLUMN_PATH" "$existing_file"
 omc_run watchdog.reveal.in.finder
 check_status "reveal exits cleanly" 0
-check "open was run once" "1" "$(tool_calls open)"
-check "  with -R" "yes" "$(tool_got_arg open "-R")"
-check "  on the selected file" "yes" "$(tool_got_arg open "$existing_file")"
+check "open was run once" "1" "$(( $(opened_count) - opened_before ))"
+check "  to reveal the selected file" "1" "$(opened_mention "-R $existing_file")"
 check "no alert was raised" "0" "$(alerts_count)"
 
 section "reveal on a file that is already gone says so"
 # The normal case, not an edge case: a row records an event that has happened,
 # and a deleted file is one of the events being recorded.
-tools_reset
+opened_before="$(opened_count)"
 alerts_reset
 omc_table_cell "$ID_EVENT_TABLE" "$COLUMN_PATH" "$missing_file"
 omc_run watchdog.reveal.in.finder
 check_status "reveal exits cleanly" 0
-check "the Finder was not opened" "0" "$(tool_calls open)"
+check "the file manager was not opened" "$opened_before" "$(opened_count)"
 check "the user was told" "1" "$(alerts_count)"
 check "  and told what was wrong" "1" "$(alerts_mention 'does not exist')"
 
+if on_linux; then
+section "the eye button opens the selected file, as there is no QuickLook"
+alerts_reset
+chains_reset
+omc_table_cell "$ID_EVENT_TABLE" "$COLUMN_PATH" "$existing_file"
+opened_before="$(opened_count)"
+omc_run watchdog.quicklook
+check_status "the eye button exits cleanly" 0
+check "open was run once" "1" "$(( $(opened_count) - opened_before ))"
+check "  on the file" "$existing_file" "$(/usr/bin/tail -n 1 "$OMCTEST_UI/opened.log")"
+check "no preview window was asked for" "0" "$(chain_asked watchdog.preview)"
+check "no alert was raised" "0" "$(alerts_count)"
+
+section "the eye button never launches an applet that is in the watched folder"
+/bin/mkdir -p "$watch_dir/Some.app"
+omc_table_cell "$ID_EVENT_TABLE" "$COLUMN_PATH" "$watch_dir/Some.app"
+omc_run watchdog.quicklook
+check "a folder is shown in the file manager" "-R $watch_dir/Some.app" "$(/usr/bin/tail -n 1 "$OMCTEST_UI/opened.log")"
+else
 section "the eye button hands the selected file to the preview window"
 # The preview is one of this app's own ActionUI windows now, not a qlmanage
 # process, so the handler no longer runs anything. Its whole job is to check the
@@ -118,6 +132,8 @@ check "and nothing was raised at the user" "0" "$(alerts_count)"
 # Back to the event window: everything below reads and writes that one.
 omc_leave_sheet
 
+fi
+
 section "the eye button on a file that is already gone says so"
 alerts_reset
 chains_reset
@@ -132,7 +148,9 @@ omc_table_cell "$ID_EVENT_TABLE" "$COLUMN_PATH" "$existing_file"
 omc_run watchdog.file.info
 check_status "file info exits cleanly" 0
 check "stat was run once" "1" "$(tool_calls stat)"
-check "  in verbose mode" "yes" "$(tool_got_arg stat "-x")"
+verbose_option=yes
+on_linux && verbose_option=no
+check "  with -x on macOS only" "$verbose_option" "$(tool_got_arg stat "-x")"
 check "  on the selected file" "yes" "$(tool_got_arg stat "$existing_file")"
 
 section "file info on a file that is already gone reports it instead of running stat"

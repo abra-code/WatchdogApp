@@ -12,10 +12,13 @@ print()
 if not paths:
     print("  No event selected.")
 
+# The verbose form is -x in the macOS stat, and what the Linux one prints anyway
+stat_command = [wd.STAT_TOOL] if wd.IS_LINUX else [wd.STAT_TOOL, "-x"]
+
 for one_path in paths:
     if os.path.exists(one_path):
         result = subprocess.run(
-            [wd.STAT_TOOL, "-x", one_path], capture_output=True, text=True
+            stat_command + [one_path], capture_output=True, text=True, errors="replace"
         )
         print(result.stdout, end="")
     else:

@@ -115,7 +115,7 @@ section "the watchdog module uses the system's own file events"
 # With a compiled part made for another Python version, watchdog only warns and
 # falls back to a method that keeps every watched file open.
 native_observer=InotifyObserver
-[ "$(/usr/bin/uname -s)" = "Darwin" ] && native_observer=FSEventsObserver
+on_linux || native_observer=FSEventsObserver
 check "the observer for this system" "$native_observer" \
     "$(wd_eval '__import__("watchdog.observers").observers.Observer.__name__' 2> /dev/null)"
 

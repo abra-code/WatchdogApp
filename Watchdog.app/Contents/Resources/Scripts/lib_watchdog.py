@@ -10,11 +10,16 @@ own. Three things live here and nowhere else:
   3. The system binaries, each named through an overridable environment
      variable. omctest intercepts tools by rebuilding $OMC_OMC_SUPPORT_PATH,
      which cannot reach a binary addressed by absolute path - so anything the
-     suite must not really run (pkill, open, pbcopy) has to be nameable.
+     suite must not really run (pkill, stat) has to be nameable.
+
+The applet runs on macOS and Linux. Where the two differ, a handler asks IS_LINUX.
 """
 
 import os
 import subprocess
+import sys
+
+IS_LINUX = sys.platform == "linux"
 
 # --- OMC runtime environment --------------------------------------------------
 
@@ -73,14 +78,14 @@ DIALOG_TOOL = os.path.join(SUPPORT_PATH, "omc_dialog_control")
 NEXT_CMD_TOOL = os.path.join(SUPPORT_PATH, "omc_next_command")
 ALERT_TOOL = os.path.join(SUPPORT_PATH, "alert")
 PASTEBOARD_TOOL = os.path.join(SUPPORT_PATH, "pasteboard")
+# The engine's own "open", which works the same on macOS and Linux
+OPEN_TOOL = os.path.join(SUPPORT_PATH, "open")
 
 # --- System binaries, each behind a seam --------------------------------------
 
 PKILL_TOOL = os.environ.get("WATCHDOG_PKILL_TOOL", "/usr/bin/pkill")
 PGREP_TOOL = os.environ.get("WATCHDOG_PGREP_TOOL", "/usr/bin/pgrep")
-OPEN_TOOL = os.environ.get("WATCHDOG_OPEN_TOOL", "/usr/bin/open")
 STAT_TOOL = os.environ.get("WATCHDOG_STAT_TOOL", "/usr/bin/stat")
-PBCOPY_TOOL = os.environ.get("WATCHDOG_PBCOPY_TOOL", "/usr/bin/pbcopy")
 
 # The embedded interpreter that runs the monitor. Overridable for the same reason:
 # the monitor is a background worker, and a test asserts that the right one was

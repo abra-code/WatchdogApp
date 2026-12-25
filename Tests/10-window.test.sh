@@ -48,6 +48,15 @@ section "the applet is nib-less"
 check "no nib among the applet's own resources" "0" "$(applet_nib_count)"
 check "Info.plist names no main nib" "no" "$(info_plist_names_main_nib)"
 
+section "the folder service runs the main command"
+service_value() { # <path below the first service>
+    "$OMC_OMC_SUPPORT_PATH/plister" get value "$OMCTEST_APP/Contents/Info.plist" "/NSServices/0/$1" 2>/dev/null
+}
+check "it is for folders" "public.folder" "$(service_value NSSendFileTypes/0)"
+main_name="$("$OMC_OMC_SUPPORT_PATH/plister" get value "$OMCTEST_APP/Contents/Resources/Command.json" /COMMAND_LIST/0/NAME 2>/dev/null)"
+check "the manifest's main command was read" "Watchdog" "$main_name"
+check "it runs the main command" "$main_name" "$(service_value NSUserData)"
+
 section "the recorder keeps every argument it is given"
 # Guards the rest of the suite: /bin/echo swallows an argument that is exactly
 # "-n", so a recorder built on it would silently drop one and every assertion
