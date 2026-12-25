@@ -26,13 +26,11 @@ WINDOW_UUID = os.environ.get("OMC_ACTIONUI_WINDOW_UUID", "")
 PARENT_WINDOW_UUID = os.environ.get("OMC_PARENT_DIALOG_GUID", "")
 CMD_GUID = os.environ.get("OMC_CURRENT_COMMAND_GUID", "")
 OBJ_PATH = os.environ.get("OMC_OBJ_PATH", "")
+# The running applet itself. It tells this copy's monitors from another's.
+APP_PID = os.environ.get("OMC_APP_PROCESS_ID", "")
 
 SCRIPTS_DIR = os.path.join(APP_BUNDLE, "Contents", "Resources", "Scripts")
-# Overridable so a test can hand it a path with an apostrophe in it, which is
-# the case the shell-quoting below exists for.
-EVENT_SCRIPT = os.environ.get(
-    "WATCHDOG_EVENT_SCRIPT", os.path.join(SCRIPTS_DIR, "event.sh")
-)
+MONITOR_SCRIPT = os.path.join(SCRIPTS_DIR, "watch_folder.py")
 
 # --- View ids -----------------------------------------------------------------
 # These are the nib tags. Handlers address the same numbers they always did;
@@ -84,18 +82,13 @@ OPEN_TOOL = os.environ.get("WATCHDOG_OPEN_TOOL", "/usr/bin/open")
 STAT_TOOL = os.environ.get("WATCHDOG_STAT_TOOL", "/usr/bin/stat")
 PBCOPY_TOOL = os.environ.get("WATCHDOG_PBCOPY_TOOL", "/usr/bin/pbcopy")
 
-# The embedded interpreter that runs watchmedo. Overridable for the same reason:
+# The embedded interpreter that runs the monitor. Overridable for the same reason:
 # the monitor is a background worker, and a test asserts that the right one was
 # launched with the right arguments rather than actually watching a directory.
 PYTHON3 = os.environ.get(
     "WATCHDOG_PYTHON",
     os.path.join(APP_BUNDLE, "Contents", "Library", "Python", "bin", "python3"),
 )
-
-# watchmedo runs as a module out of Contents/Library/Packages, which OMC puts on
-# PYTHONPATH. Matching on the module spelling is what lets stop/restart/close
-# find the monitor belonging to one watched directory.
-WATCHMEDO_MODULE = "watchdog.watchmedo"
 
 
 # --- Values ------------------------------------------------------------------
@@ -255,10 +248,9 @@ def alert(message, title="Watchdog", level="caution"):
 def ere_escape(text):
     """Quote a string for use as a literal inside pgrep/pkill's -f regex.
 
-    The path being matched is whatever directory the user dropped on the app, so
-    it can hold regex metacharacters - a folder called "Notes (2024)" or
-    "report[final]" would otherwise build a pattern that matches the wrong
-    process or none at all. pkill -f takes an extended regex, so every ERE
+    The applet's own path is matched, and it can hold regex metacharacters: a
+    folder called "Apps (new)" would otherwise build a pattern that matches the
+    wrong process or none at all. pkill -f takes an extended regex, so every ERE
     metacharacter is escaped rather than relying on Python's own re.escape,
     whose output is tuned for Python's dialect.
     """
@@ -270,28 +262,48 @@ def ere_escape(text):
     return "".join(out)
 
 
-def watchmedo_pattern(obj_path=None):
-    """The pgrep/pkill -f pattern matching the monitor for one directory."""
-    if obj_path is None:
-        obj_path = OBJ_PATH
-    return ".* -m %s shell-command .* %s$" % (
-        ere_escape(WATCHMEDO_MODULE),
-        ere_escape(obj_path),
+def monitor_command(folder, options=()):
+    """The command line of this window's monitor, watching a folder.
+
+    The owner and the window come first, right after the script: the patterns
+    below find a monitor by that beginning.
+    """
+    return (
+        [PYTHON3, MONITOR_SCRIPT, "--owner", APP_PID, "--window", WINDOW_UUID]
+        + list(options)
+        + ["--", folder]
     )
 
 
-def monitor_pid(obj_path=None):
-    """The pid of the monitor watching this directory, or "" when none runs."""
+def all_monitors_pattern():
+    """The pgrep/pkill -f pattern matching every monitor this applet started."""
+    return "%s --owner %s --window " % (ere_escape(MONITOR_SCRIPT), ere_escape(APP_PID))
+
+
+def monitor_pattern():
+    """The pattern matching this window's monitor.
+
+    By window and not by folder: two windows can watch the same folder, and
+    stopping one must leave the other alone.
+    """
+    return all_monitors_pattern() + ere_escape(WINDOW_UUID) + " "
+
+
+def monitor_pid():
+    """The pid of this window's monitor, or "" when none runs."""
     result = subprocess.run(
-        [PGREP_TOOL, "-U", os.environ.get("USER", ""), "-f", watchmedo_pattern(obj_path)],
+        [PGREP_TOOL, "-U", str(os.getuid()), "-f", monitor_pattern()],
         capture_output=True,
         text=True,
     )
     return result.stdout.strip()
 
 
-def stop_monitor(obj_path=None):
-    """Kill the monitor watching this directory. Silent when none runs."""
-    return subprocess.run(
-        [PKILL_TOOL, "-U", os.environ.get("USER", ""), "-f", watchmedo_pattern(obj_path)]
-    )
+def stop_monitor():
+    """Stop this window's monitor. Silent when none runs."""
+    return subprocess.run([PKILL_TOOL, "-U", str(os.getuid()), "-f", monitor_pattern()])
+
+
+def stop_all_monitors():
+    """Stop the monitors of all this applet's windows. Silent when none runs."""
+    return subprocess.run([PKILL_TOOL, "-U", str(os.getuid()), "-f", all_monitors_pattern()])

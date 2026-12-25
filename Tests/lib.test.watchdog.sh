@@ -136,15 +136,6 @@ install_fakes() {
     export WATCHDOG_PYTHON
 }
 
-# The --command string the start handler hands watchmedo, as recorded. It is the
-# argument after "--command", so it is read positionally out of the block.
-recorded_watchmedo_command() {
-    local log_file
-    log_file="$(tool_log python)"
-    [ -f "$log_file" ] || return 0
-    /usr/bin/awk '/^--command$/ { getline; print; exit }' "$log_file"
-}
-
 # How many times a tool was invoked.
 tool_calls() { # <tool>
     local log_file
@@ -187,7 +178,7 @@ wait_for_tool() { # <tool> [timeout, default 5] -> yes|no
 # --- Calling into the applet's own library -------------------------------------
 #
 # Whole-handler tests are coarse; the rules that are easiest to get wrong -
-# escaping a directory name for a pkill pattern, reading a Toggle's boolean -
+# escaping a path for a pkill pattern, reading a Toggle's boolean -
 # live in named functions. Arguments are passed as argv, never interpolated into
 # the expression, because the values worth testing are exactly the ones holding
 # quotes, backslashes and metacharacters.
@@ -200,8 +191,9 @@ wd_eval() { # <python expression over lib_watchdog and args[]> [arg ...]
     # quotes, backslashes and parentheses.
     PYTHONPYCACHEPREFIX="$OMCTEST_WORK/pycache" "$OMCTEST_PYTHON" -c '
 import sys, os
-sys.path.insert(0, os.path.join(os.environ["OMC_APP_BUNDLE_PATH"],
-                                "Contents", "Resources", "Scripts"))
+contents = os.path.join(os.environ["OMC_APP_BUNDLE_PATH"], "Contents")
+sys.path[0:0] = [os.path.join(contents, "Resources", "Scripts"),
+                 os.path.join(contents, "Library", "Packages")]
 import lib_watchdog
 args = sys.argv[2:]
 sys.stdout.write(str(eval(sys.argv[1])))
@@ -260,8 +252,8 @@ clear_preview_handoff() { # [event-window-uuid]
 
 # --- The bundle itself ---------------------------------------------------------
 #
-# Only the applet's own resources: Abracode.framework ships nibs for the
-# engine's built-in input dialogs, and those are not this applet's to answer for.
+# Only the applet's own resources: what the framework ships is not this
+# applet's to answer for.
 # -prune matters: a .nib is a directory holding designable.nib and
 # keyedobjects.nib, so without it one nib bundle counts three times.
 applet_nib_count() { # -> count of .nib bundles under the applet's Resources
@@ -299,7 +291,7 @@ make_watch_dir() { # [name, default "Watched"] -> path
 # --- Rows in the window --------------------------------------------------------
 #
 # Two virtual windows exist under test, and the event table is written through
-# one and read through the other: event.sh feeds rows with omc_dialog_control,
+# one and read through the other: the monitor feeds rows with omc_dialog_control,
 # which the recording stub captures (ui_rows reads those), while the export
 # handler reads them over the bridge from the fake ActionUI host. In the running
 # app both are the same window - the split is the harness's, not the applet's -
@@ -310,7 +302,7 @@ seed_bridge_rows() { # rows as TSV on stdin
 }
 
 # A plausible event row: timestamp, object glyph, event glyph, path - the shape
-# event.sh emits.
+# watch_folder.py emits.
 event_row() { # <path> [timestamp]
     printf '%s\t%s\t%s\t%s' "${2:-2026-09-05 10:11:12.000000000}" "📄" "✏️" "$1"
 }

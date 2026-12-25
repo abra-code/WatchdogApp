@@ -11,7 +11,7 @@
         "IS_BLOCKING": false
       },
       "REQUIRED_MAC_OS_MIN_VERSION": "14.6",
-      "REQUIRED_OMC_VERSION": "5.3"
+      "REQUIRED_OMC_VERSION": "6.0"
     },
     {
       "COMMAND_ID": "watchdog.monitor.init",

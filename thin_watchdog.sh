@@ -21,7 +21,7 @@ echo
 echo "Removing most unused modules..."
 "$THIN_PYTHON_SCRIPT" \
   "$PYTHON_DIR" \
-  ssl hashlib sqlite3 curses xml dbm decimal ctypes multiprocessing unittest xmlrpc pip setuptools certifi include pyc codecs_east_asian delocate "dist-info"
+  ssl hashlib sqlite3 curses xml dbm decimal multiprocessing unittest xmlrpc pip setuptools certifi include pyc codecs_east_asian delocate "dist-info"
 
 # Phase 2: Remove additional build tools and unused dependencies
 echo

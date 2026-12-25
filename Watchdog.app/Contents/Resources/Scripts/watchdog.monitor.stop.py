@@ -1,4 +1,4 @@
-"""Stop the monitor watching this directory."""
+"""Stop this window's monitor."""
 
 import lib_watchdog as wd
 

@@ -3,7 +3,7 @@
 # The omctest suites (*.test.sh) run Watchdog's Python handlers one at a time with stand-in tools;
 # this file launches the applet itself: the main command on a folder opens the monitor window, its
 # INIT_SUBCOMMAND_ID chains to watchdog.monitor.start, a file created in the folder shows up in the
-# event table through watchmedo and event.sh, and Export writes the log through the save panel,
+# event table through the monitor process, watch_folder.py, and Export writes the log through the save panel,
 # answered by the test. The harness then quits the applet, which runs app.will.terminate
 # (WAIT_FOR_TASK_COMPLETION, the checklist's Watchdog line) to stop the monitor. Everything it
 # watches and writes is in $ITEST_WORK.
@@ -31,7 +31,7 @@ wait_for_event() { # <window> <text> <seconds>
     printf '%s\n' "$_rows"
 }
 
-# Readiness: watchmedo reports nothing until it is up, and how long that takes depends on the
+# Readiness: the monitor reports nothing until it is up, and how long that takes depends on the
 # machine (its embedded Python loads cold in a freshly signed copy). Create probe files until one
 # shows up in the table, instead of guessing a delay.
 wait_until_watching() { # <window> <seconds>
@@ -51,7 +51,7 @@ wait_until_watching() { # <window> <seconds>
 section "The main command on a folder opens the monitor, which starts watching"
 before="$(itest_windows)"
 itest_run Watchdog --file "$WATCH" > /dev/null
-# The monitor's start command returns once watchmedo is started: watchmedo gets /dev/null for its
+# The monitor's start command returns once the monitor is started: it gets /dev/null for its
 # input and output, so it does not keep the command's pipes open and the applet goes idle while
 # it watches.
 itest_wait_idle 60
@@ -66,6 +66,13 @@ printf 'hello\n' > "$WATCH/itest-created.txt"
 rows="$(wait_for_event "$window" "itest-created.txt" 20)"
 check_contains "the event table lists the new file" "$WATCH/itest-created.txt" "$rows"
 
+section "A file name reaches the table as it is"
+nasty="quote\" \$(touch pwned) ; it's.txt"
+: > "$WATCH/$nasty"
+rows="$(wait_for_event "$window" "it's.txt" 20)"
+check_contains "the name with quotes and a command in it" '$(touch pwned) ; it' "$rows"
+check "and nothing in it was run" "no" "$([ -e "$WATCH/pwned" ] || [ -e pwned ] && printf yes || printf no)"
+
 section "Export writes the log where the user chose"
 itest_answer_save "$ITEST_WORK/events.tsv"
 check "the Export button fires watchdog.export.events" "watchdog.export.events" "$(itest_click "$window" "$ID_BTN_EXPORT")"
@@ -76,8 +83,8 @@ check "the log was written" "yes" "$([ -s "$ITEST_WORK/events.tsv" ] && printf y
 check_contains "with the event in it" "itest-created.txt" "$(/bin/cat "$ITEST_WORK/events.tsv" 2>/dev/null)"
 
 section "Quitting stops the monitor"
-# app.will.terminate (WAIT_FOR_TASK_COMPLETION) stops watchmedo before the applet exits; the
+# app.will.terminate (WAIT_FOR_TASK_COMPLETION) stops the monitor before the applet exits; the
 # harness then sees the applet gone and checks its exit status.
 itest_quit
-monitors="$(/bin/ps -axo command | /usr/bin/grep -F -- "$WATCH" | /usr/bin/grep -c watchmedo)"
-check "no watchmedo is left watching the test's folder" "0" "$monitors"
+monitors="$(/bin/ps -axo command | /usr/bin/grep -F -- "$WATCH" | /usr/bin/grep -c watch_folder.py)"
+check "no monitor is left watching the test's folder" "0" "$monitors"

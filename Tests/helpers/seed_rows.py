@@ -1,7 +1,7 @@
 """Put rows into the fake ActionUI host, standing in for the running monitor.
 
 Under omctest there are two virtual windows. Rows added through the recording
-omc_dialog_control stub - which is how event.sh feeds the table - are invisible
+omc_dialog_control stub - which is how the monitor feeds the table - are invisible
 to a handler that reads the window over the bridge, because the stub records
 into files and the bridge talks to a socket. In the running app both are the
 same window, so this gap is the harness's, not the applet's.
