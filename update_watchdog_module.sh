@@ -6,7 +6,7 @@
 # does not touch it when it replaces the embedded Python (Contents/Library/Python).
 #
 # On macOS the module has a compiled part made for one minor version of Python: run this again
-# after the embedded Python moves to a new one. Run it before thin_watchdog.sh, which removes pip.
+# after the embedded Python moves to a new one. It needs pip, which a thinned Python does not have.
 #
 # Usage:
 #   ./update_watchdog_module.sh [/path/to/Watchdog.app]
@@ -32,7 +32,7 @@ export PYTHONDONTWRITEBYTECODE=1
 status=$?
 if [ "$status" -ne 0 ]; then
     echo "Error: the embedded Python has no pip (already thinned?)."
-    echo "Build the applet with a full embedded Python, then run this before thin_watchdog.sh."
+    echo "Build the applet with a full embedded Python, then run this before thinning it."
     exit 1
 fi
 
