@@ -75,6 +75,31 @@ engine environment. `appletbuilder itest Watchdog.app` runs the applet itself th
 the real engine. See `omctest_guide.md` and `omcitest_guide.md` in the Command
 Workshop documentation.
 
+### Making a macOS release
+
+```
+Distribution/make-mac-release.sh          # both architectures
+Distribution/make-mac-release.sh --help   # all options
+```
+
+The script builds `<version>/arm64/Watchdog.app` and `<version>/x86_64/Watchdog.app` in
+`../../Development-Distributions/WatchdogApp-Distributions`, signed with the Developer ID
+in the keychain and tested, ready to notarize. The development bundle is not changed.
+The engine and Python come from AppletBuilder, and the `watchdog` module from PyPI, at
+the version `update_watchdog_module.sh` names. It stops when something the release is
+made from is not committed.
+
+`Watchdog.thinning-plan.json` lists the Python modules a release leaves out. Write it
+again and commit it when Watchdog imports something new, when the `watchdog` module
+changes, or when AppletBuilder has a new Python version, such as 3.16. The release
+script stops when the plan is for another version, or removes something Watchdog needs:
+
+```
+appletbuilder build Watchdog.app --update-python
+./update_watchdog_module.sh
+appletbuilder thin-python plan Watchdog.app
+```
+
 ### History
 
 Watchdog began as a shell-driven applet with an Interface Builder nib window and a
